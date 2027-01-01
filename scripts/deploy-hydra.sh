@@ -26,6 +26,13 @@ case "$env" in
   *) usage ;;
 esac
 
+# Production secret values are managed in Secret Manager. Don't overwrite them
+# from Doppler.
+if [[ "$env" == "production" && "${SYNC_SECRET_MANAGER:-false}" == "true" ]]; then
+  echo "SYNC_SECRET_MANAGER=true is not allowed for production" >&2
+  exit 1
+fi
+
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "${script_dir}/.." && pwd)"
 cd "$repo_root"
@@ -88,7 +95,7 @@ for key in "${secret_env_vars[@]}"; do
   secret_name="ory-hydra-${env}-$(echo "$key" | tr '[:upper:]_' '[:lower:]-')"
   secret_version="latest"
   if [[ "$env" == "production" && "$key" == "SYSTEM_SECRET" ]]; then
-    secret_version="${HYDRA_PRODUCTION_SYSTEM_SECRET_VERSION:-1}"
+    secret_version="${HYDRA_PRODUCTION_SYSTEM_SECRET_VERSION:-3}"
   fi
   if [[ "$sync_secret_manager" == "true" ]]; then
     if ! gcloud secrets describe "$secret_name" >/dev/null 2>&1; then
